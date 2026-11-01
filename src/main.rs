@@ -330,8 +330,40 @@ async fn healthz() -> &'static str {
     "ok"
 }
 
+/// True if `/healthz` on the listening address answers 200. A wildcard bind is reached
+/// through loopback.
+fn healthcheck(addr: &str) -> bool {
+    use std::io::{Read, Write};
+    use std::net::{SocketAddr, TcpStream};
+    let Ok(mut target) = addr.parse::<SocketAddr>() else {
+        return false;
+    };
+    if target.ip().is_unspecified() {
+        target.set_ip(if target.is_ipv4() {
+            [127, 0, 0, 1].into()
+        } else {
+            std::net::Ipv6Addr::LOCALHOST.into()
+        });
+    }
+    let Ok(mut stream) = TcpStream::connect_timeout(&target, Duration::from_secs(3)) else {
+        return false;
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
+    let mut reply = String::new();
+    stream
+        .write_all(b"GET /healthz HTTP/1.0\r\nHost: localhost\r\n\r\n")
+        .and_then(|_| stream.read_to_string(&mut reply))
+        .is_ok()
+        && reply.split_whitespace().nth(1) == Some("200")
+}
+
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
+    let addr = std::env::var("HOMEPAGE_ADDR").unwrap_or_else(|_| "0.0.0.0:3000".into());
+    if std::env::args().nth(1).as_deref() == Some("healthcheck") {
+        // For Docker's HEALTHCHECK: the distroless image has no curl.
+        std::process::exit(if healthcheck(&addr) { 0 } else { 1 });
+    }
     let path =
         PathBuf::from(std::env::var("HOMEPAGE_CONFIG").unwrap_or_else(|_| "config.yaml".into()));
     let loaded = config::load(&path);
@@ -387,7 +419,6 @@ async fn main() -> std::io::Result<()> {
     actix_web::rt::spawn(monitor::run_checks(state.clone()));
     actix_web::rt::spawn(monitor::run_resources(state.clone()));
 
-    let addr = std::env::var("HOMEPAGE_ADDR").unwrap_or_else(|_| "0.0.0.0:3000".into());
     eprintln!("listening on http://{addr}");
     HttpServer::new(move || {
         App::new()

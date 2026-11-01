@@ -33,6 +33,7 @@ dashboard, see [Errors and hot reload](#hot-reload-and-errors).
 | `side_margin` | unset | Left and right page margin, in px (e.g. `48`). Unset: content centered, at most 1320 px wide. Set: content uses the full width minus this margin. |
 | `background` | unset | Background image, see [Background](#background). |
 | `search` | `duckduckgo` | `duckduckgo`, `google`, `bing`, `startpage`, or a URL containing `{q}` (e.g. `https://searx.lan/search?q={q}`). Used by the search bar and the command palette. |
+| `new_tab` | `true` | Open service and bookmark cards in a new tab. `false`: same tab. |
 | `check_interval` | `30` | Seconds between rounds of status checks and service widget refreshes. At least 1. |
 | `widgets` | `[clock, search, resources]` | Header widgets to show, in this order. `[]` shows none. |
 | `groups` | `[]` | Service groups, see [Services](#services). |

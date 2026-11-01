@@ -17,6 +17,9 @@ pub struct Config {
     pub search: String,
     /// Left and right page margin in px. Unset: content centered, at most 1320px wide.
     pub side_margin: Option<u32>,
+    /// Open service and bookmark cards in a new tab.
+    #[serde(default = "default_new_tab")]
+    pub new_tab: bool,
     #[serde(default)]
     pub background: Option<Background>,
     /// Seconds between status checks.
@@ -145,6 +148,9 @@ fn default_accent() -> String {
 }
 fn default_search() -> String {
     "duckduckgo".into()
+}
+fn default_new_tab() -> bool {
+    true
 }
 fn default_interval() -> u64 {
     30

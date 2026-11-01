@@ -7,6 +7,7 @@ search: duckduckgo   # duckduckgo | google | bing | startpage | https://searx.la
 #   image: background.jpg   # path relative to this file, or https://… (downloaded once, cached)
 #   blur: 8                 # px
 #   dim: 40                 # % veil over the image, keeps text readable
+# new_tab: false     # open cards in the same tab (default: new tab)
 check_interval: 30   # seconds
 widgets: [clock, search, resources]
 

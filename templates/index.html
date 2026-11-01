@@ -58,7 +58,7 @@
     <h2>{{ g.name }}</h2>
     <div class="services">
     {% for s in g.services %}
-      {% if let Some(url) = s.url %}<a class="card service" href="{{ url }}">{% else %}<div class="card service">{% endif %}
+      {% if let Some(url) = s.url %}<a class="card service" href="{{ url }}"{% if cfg.new_tab %} target="_blank" rel="noopener"{% endif %}>{% else %}<div class="card service">{% endif %}
         <div class="row">
           {% if let Some(src) = s.icon_src() %}<img src="{{ src }}" alt="" loading="lazy">{% endif %}
           <div class="text">
@@ -90,7 +90,7 @@
     <h2>{{ b.name }}</h2>
     <div class="links">
     {% for l in b.links %}
-      <a class="card" href="{{ l.url }}">{% if let Some(src) = l.icon_src() %}<img src="{{ src }}" alt="" loading="lazy">{% endif %}<span>{{ l.name }}</span></a>
+      <a class="card" href="{{ l.url }}"{% if cfg.new_tab %} target="_blank" rel="noopener"{% endif %}>{% if let Some(src) = l.icon_src() %}<img src="{{ src }}" alt="" loading="lazy">{% endif %}<span>{{ l.name }}</span></a>
     {% endfor %}
     </div>
   </section>
