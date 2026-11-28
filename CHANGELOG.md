@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Dark theme: full black, dot grid, monospace labels.
+- Pixel motion: animated dot-matrix background that follows the cursor and ripples on click,
+  pixel glow on hovered cards, staggered entrance, segmented resource bars, values that
+  scramble when they change. Off under `prefers-reduced-motion`.
+
 ## 0.1.2
 
 - `side_margin`: left and right page margin in px; the content then uses the full width.

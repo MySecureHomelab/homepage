@@ -9,6 +9,21 @@ const bytes = (n) => {
   return `${n.toFixed(i > 2 ? 1 : 0)} ${units[i]}`;
 };
 
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const GLYPHS = '▖▗▘▙▚▛▜▝▞▟░▒▓█';
+
+// Pixel scramble: the new text resolves left to right out of block glyphs.
+function scramble(node, text) {
+  clearInterval(node.scramble);
+  if (reduced) { node.textContent = text; return; }
+  let f = 0;
+  node.scramble = setInterval(() => {
+    const n = Math.floor(text.length * ++f / 10);
+    node.textContent = text.slice(0, n) + [...text.slice(n)].map((ch) => (ch === ' ' ? ' ' : GLYPHS[Math.random() * GLYPHS.length | 0])).join('');
+    if (f >= 10) { clearInterval(node.scramble); node.textContent = text; }
+  }, 35);
+}
+
 const duration = (s) => {
   const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
@@ -47,7 +62,7 @@ function startSearch() {
 }
 
 function setStat(key, text, ratio) {
-  $$(`[data-r="${key}"]`).forEach((el) => { el.textContent = text; });
+  $$(`[data-r="${key}"]`).forEach((el) => { if (el.textContent !== text) scramble(el, text); });
   if (ratio === undefined) return;
   $$(`[data-bar="${key}"]`).forEach((el) => {
     el.style.width = `${Math.min(100, ratio * 100).toFixed(1)}%`;
@@ -67,9 +82,12 @@ function renderStats(widgets) {
   $$('[data-widget]').forEach((box) => {
     const w = widgets[box.dataset.widget];
     if (!w) return;
+    const prev = new Map([...box.querySelectorAll('.block')].map((b) => [b.lastChild.textContent, b.firstChild.textContent]));
     const nodes = w.fields.map(([label, value]) => {
       const block = el('span', 'block');
-      block.append(el('b', '', value), el('span', '', label));
+      const b = el('b', '', value);
+      if (prev.has(label) && prev.get(label) !== value) scramble(b, value);
+      block.append(b, el('span', '', label));
       return block;
     });
     if (w.error) nodes.unshift(el('span', 'stats-error', w.error));
@@ -196,7 +214,79 @@ async function refresh() {
   }
 }
 
+// Background: a dot matrix that breathes, lights up around the cursor and ripples on click.
+function startPixels() {
+  if (reduced) return;
+  const canvas = el('canvas');
+  canvas.id = 'pixels';
+  canvas.setAttribute('aria-hidden', 'true');
+  document.body.prepend(canvas);
+  document.documentElement.classList.add('live');
+  const ctx = canvas.getContext('2d');
+  const G = 18;
+  let w, h, accent, fg, mx = -1e4, my = -1e4;
+  const ripples = [];
+  const resize = () => {
+    const d = devicePixelRatio || 1;
+    w = innerWidth; h = innerHeight;
+    canvas.width = w * d; canvas.height = h * d;
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    const cs = getComputedStyle(document.documentElement);
+    accent = cs.getPropertyValue('--accent').trim();
+    fg = cs.getPropertyValue('--fg').trim();
+  };
+  resize();
+  addEventListener('resize', resize);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', resize);
+  addEventListener('pointermove', (e) => { mx = e.clientX; my = e.clientY; }, { passive: true });
+  document.documentElement.addEventListener('pointerleave', () => { mx = my = -1e4; });
+  addEventListener('pointerdown', (e) => ripples.push({ x: e.clientX, y: e.clientY, t: performance.now() }));
+  // ponytail: full redraw at 30 fps (~4k fillRects at 1080p); cache a static layer if it shows in profiles.
+  let last = 0;
+  const frame = (t) => {
+    requestAnimationFrame(frame);
+    if (t - last < 33) return;
+    last = t;
+    while (ripples.length && t - ripples[0].t > 1400) ripples.shift();
+    ctx.clearRect(0, 0, w, h);
+    for (let y = G / 2; y < h; y += G) {
+      for (let x = G / 2; x < w; x += G) {
+        let glow = Math.max(0, 1 - Math.hypot(x - mx, y - my) / 170);
+        for (const r of ripples) {
+          const age = (t - r.t) / 1400;
+          const ring = Math.abs(Math.hypot(x - r.x, y - r.y) - age * 900);
+          if (ring < 28) glow = Math.max(glow, (1 - ring / 28) * (1 - age));
+        }
+        if (glow > 0.02) {
+          const s = 1.5 + glow * 2;
+          ctx.globalAlpha = glow * 0.9;
+          ctx.fillStyle = accent;
+          ctx.fillRect(x - s / 2, y - s / 2, s, s);
+        } else {
+          const wave = Math.sin(x * 0.012 + t * 0.0007) * Math.cos(y * 0.015 - t * 0.0005);
+          ctx.globalAlpha = 0.06 + 0.1 * Math.max(0, wave);
+          ctx.fillStyle = fg;
+          ctx.fillRect(x - 0.75, y - 0.75, 1.5, 1.5);
+        }
+      }
+    }
+  };
+  requestAnimationFrame(frame);
+}
+
+// Cards: staggered entrance, and the cursor position for their hover glow.
+$$('.card').forEach((c, i) => c.style.setProperty('--i', Math.min(i, 24)));
+document.addEventListener('pointermove', (e) => {
+  const card = e.target.closest?.('.card');
+  if (!card) return;
+  const r = card.getBoundingClientRect();
+  card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+  card.style.setProperty('--my', `${e.clientY - r.top}px`);
+}, { passive: true });
+$$('.block b, h1').forEach((b) => scramble(b, b.textContent));
+
 $$('img').forEach(dropBroken);
+startPixels();
 startClock();
 startSearch();
 startPalette();
